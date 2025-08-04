@@ -1,0 +1,10 @@
+openai
+mistralai
+google-genai
+fastapi['standard']
+sqlmodel
+pydantic-settings
+asyncpg
+alembic
+passlib
+PyJWT
