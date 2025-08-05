@@ -5,5 +5,5 @@ passwd_context=CryptContext(schemes=["bcrypt"])
 def generate_password_hash(password:str):
     return passwd_context.hash(password)
 
-def verify_password(password_hash:str, password:str):
-    return passwd_context.verify(password_hash,password)
+def verify_password(password:str, password_hash:str)->bool:
+    return passwd_context.verify(password,password_hash)

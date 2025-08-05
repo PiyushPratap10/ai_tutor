@@ -25,12 +25,5 @@ class UserService():
         new_user.password_hash=generate_password_hash(user_data_dict['password'])
         session.add(new_user)
         await session.commit()
-        user_response=UserResponseModel()
-        user_response.email=new_user.email
-        user_response.username=new_user.username
-        user_response.first_name=new_user.first_name
-        user_response.last_name=new_user.last_name
-        user_response.created_at=new_user.created_at
-        user_response.updated_at=new_user.updated_at
-        user_response.user_id=new_user.user_id
+        user_response=UserResponseModel(**new_user.model_dump())
         return user_response

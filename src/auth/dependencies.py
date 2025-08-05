@@ -6,6 +6,7 @@ from src.utils.jwt_util import decode_token
 from src.db.main import get_session
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.auth.service import UserService
+from src.db.redis import token_in_blocklist
 
 user_service=UserService()
 
@@ -13,7 +14,7 @@ class TokenBearer(HTTPBearer):
     def __init__(self,auto_error=True):
         super().__init__(auto_error=auto_error)
 
-    async def __call__(self, request) -> HTTPAuthorizationCredentials | None:
+    async def __call__(self, request:Request) -> HTTPAuthorizationCredentials | None:
         creds = await super().__call__(request)
         token=creds.credentials
 
@@ -25,6 +26,13 @@ class TokenBearer(HTTPBearer):
                         }
             )
         token_data=decode_token(token)
+        if await token_in_blocklist(token_data['jti']):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"error":"This token is invalid or has been revoked",
+                        "resolution":"Please get new token"
+                        }
+            )
         self.verify_token_data(token_data)
         return token_data
 
