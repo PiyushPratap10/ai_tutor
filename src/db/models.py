@@ -50,7 +50,7 @@ class APIKey(SQLModel, table=True):
         default=uuid.uuid4
     ))
     key: str
-    model_type: AIModelType
+    model_type: str
     created_at:datetime=Field(
         sa_column=Column(
             pg.TIMESTAMP,

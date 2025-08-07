@@ -6,7 +6,11 @@ from src.config import Config
 
 engine: AsyncEngine= create_async_engine(
     Config.DATABASE_URL,
-    echo=True
+    echo=True,
+    connect_args={
+        "statement_cache_size": 0,  # Disable caching
+        "prepared_statement_cache_size": 0  # Disable prepared statements
+    }
 )
 
 async def init_db():
