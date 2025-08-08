@@ -60,21 +60,67 @@ class APIKey(SQLModel, table=True):
     user_id: uuid.UUID = Field(foreign_key="user.user_id")
     user: Optional[User] = Relationship(back_populates="api_keys")
 
-# class ChatSession(SQLModel, table=True):
-#     __tablename__="chatsession"
-#     id: Optional[int] = Field(default=None, primary_key=True)
-#     session_id: str = Field(index=True, unique=True)
-#     created_at: datetime = Field(default_factory=datetime.now)
-#     last_accessed: datetime = Field(default_factory=datetime.now)
-#     user_id: int = Field(foreign_key="user.user_id")
-#     model_type: AIModelType
-#     messages: List["ChatMessage"] = Relationship(back_populates="session")
 
-# class ChatMessage(SQLModel, table=True):
-#     __tablename__="chatmessages"
-#     id: Optional[int] = Field(default=None, primary_key=True)
-#     role: str  # "user" or "assistant"
-#     content: str
-#     timestamp: datetime = Field(default_factory=datetime.now)
-#     session_id: int = Field(foreign_key="chatsession.id")
-#     session: Optional[ChatSession] = Relationship(back_populates="messages")
+class ChatSession(SQLModel, table=True):
+    __tablename__ = "chat_sessions"
+    
+    session_id: uuid.UUID = Field(
+        sa_column=Column(
+            pg.UUID,
+            primary_key=True,
+            default=uuid.uuid4
+        )
+    )
+    user_id: uuid.UUID = Field(foreign_key="user.user_id")
+    model_type: str
+    title: str = Field(default="New Chat")  # User-friendly session name
+    created_at: datetime = Field(
+        sa_column=Column(
+            pg.TIMESTAMP,
+            default=datetime.now
+        )
+    )
+    updated_at: datetime = Field(
+        sa_column=Column(
+            pg.TIMESTAMP,
+            default=datetime.now,
+            onupdate=datetime.now
+        )
+    )
+    files: List["SessionFile"] = Relationship(back_populates="session")
+    messages: List["ChatMessage"] = Relationship(back_populates="session")
+
+class SessionFile(SQLModel, table=True):
+    __tablename__ = "session_files"
+    
+    file_id: uuid.UUID = Field(
+        sa_column=Column(
+            pg.UUID,
+            primary_key=True,
+            default=uuid.uuid4
+        )
+    )
+    session_id: uuid.UUID = Field(foreign_key="chat_sessions.session_id")
+    original_name: str
+    storage_path: str
+    file_size: int
+    content_type: str
+    uploaded_at: datetime = Field(default_factory=datetime.now)
+    session: Optional[ChatSession] = Relationship(back_populates="files")
+
+class ChatMessage(SQLModel, table=True):
+    __tablename__ = "chat_messages"
+    
+    message_id: uuid.UUID = Field(
+        sa_column=Column(
+            pg.UUID,
+            primary_key=True,
+            default=uuid.uuid4
+        )
+    )
+    session_id: uuid.UUID = Field(foreign_key="chat_sessions.session_id")
+    role: str  # "user", "assistant", or "system"
+    content: str
+    tokens: Optional[int]  # Track token usage
+    created_at: datetime = Field(default_factory=datetime.now)
+    session: Optional[ChatSession] = Relationship(back_populates="messages")

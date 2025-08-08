@@ -9,3 +9,11 @@ alembic
 passlib
 PyJWT
 bcrypt
+pytest
+pytest-asyncio
+httpx
+aiofiles
+pypdf
+pdf2image 
+pillow 
+pytesseract
