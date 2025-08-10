@@ -94,14 +94,19 @@ async def login_user(user_data: UserLoginModel, session: AsyncSession = Depends(
 
         logger.info(f"User logged in successfully: {email}")
         return {
-            "message": "Login successful",
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-            "user": {
-                "email": user.email,
-                "user_id": str(user.user_id)
-            }
-        }
+    "message": "Login successful",
+    "access_token": access_token,
+    "refresh_token": refresh_token,
+    "user": {
+        "user_id": str(user.user_id),
+        "username": user.username,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "email": user.email,
+        "created_at": user.created_at.isoformat(),
+        "updated_at": user.updated_at.isoformat(),
+    }
+}
 
     except HTTPException as http_exc:
         raise http_exc

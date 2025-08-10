@@ -30,7 +30,7 @@ class APIService:
         return False
     
     async def update_api_key(self, user:User, api_data:APIModel, session:AsyncSession):
-        statement= select(APIKey).where(APIKey.user_id==user.user_id and APIKey.model_type==api_data.model_type)
+        statement= select(APIKey).where(APIKey.user_id==user.user_id,APIKey.model_type==api_data.model_type)
         result= await session.exec(statement)
         key= result.first()
         key.key=api_data.key
