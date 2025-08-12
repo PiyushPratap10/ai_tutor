@@ -17,7 +17,7 @@ def user_query(model:str,client:Client,query:str,file=None):
         raise KeyError("Provide valid model")
     
 
-client = genai.Client(api_key="AIzaSyCsBVgU7TANuDx3VvPfhhCujFwJdOC98eM")
+client = genai.Client(api_key="")
 myfile=client.files.upload(file="resume.pdf")
 print(user_query("abs",client,"What is in this file?",myfile))
 

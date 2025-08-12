@@ -1,7 +1,7 @@
 from mistralai import Mistral
 
 # Initialize the client
-client = Mistral("lHthCLoXDUTQgQN383NJTkmEIqzz7Dko")
+client = Mistral("")
 
 myfile=client.files.upload(
     file={
