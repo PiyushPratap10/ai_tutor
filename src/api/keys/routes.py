@@ -70,6 +70,9 @@ async def delete_key(model_type:str,user=Depends(get_current_user),session:Async
     if key:
         await api_serivce.delete_api_key(user,model_type,session)
         return JSONResponse(
+            content={
+                "message":"Key Deleted!"
+            },
             status_code=status.HTTP_204_NO_CONTENT
         )
     raise HTTPException(

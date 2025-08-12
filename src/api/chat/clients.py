@@ -2,6 +2,12 @@ from google import genai
 from google.genai import Client as GeminiClient
 from mistralai import Mistral as MistralClient
 from typing import Union, Optional, Dict, Any
+import logging
+import traceback
+import json
+
+
+logger = logging.getLogger(__name__)
 
 class AIClientFactory:
     """Factory for creating and managing AI model clients"""
@@ -123,40 +129,122 @@ class AIPromptEngine:
 
 class AIResponseHandler:
     """Handles processing and validation of AI responses"""
-    
+
     @staticmethod
-    def process_response(
-        model_type: str,
-        response: Any,
-        expected_min_length: int = 30
-    ) -> str:
+    def _try_extract_text(obj) -> str:
+        """Heuristics to pull text out of different SDK response shapes."""
+        try:
+            # If simple string
+            if isinstance(obj, str):
+                return obj
+
+            # Common google-genai Python SDK response: has .text
+            if hasattr(obj, "text"):
+                t = getattr(obj, "text")
+                if t:
+                    return str(t)
+
+            # Possible alias
+            if hasattr(obj, "output_text"):
+                t = getattr(obj, "output_text")
+                if t:
+                    return str(t)
+
+            # outputs / output -> list/dict shapes
+            if hasattr(obj, "outputs") and obj.outputs:
+                # join any 'content' fields or text-like items
+                parts = []
+                for o in obj.outputs:
+                    if isinstance(o, dict):
+                        # some SDKs return {'content': [{'type':'text','text':'...'}]}
+                        if "content" in o and isinstance(o["content"], list):
+                            for c in o["content"]:
+                                if isinstance(c, dict) and c.get("text"):
+                                    parts.append(c.get("text"))
+                                elif isinstance(c, str):
+                                    parts.append(c)
+                        else:
+                            parts.append(str(o))
+                    else:
+                        parts.append(str(o))
+                return "\n".join(parts).strip()
+
+            # generative-style structures
+            if hasattr(obj, "generations") and obj.generations:
+                try:
+                    gens = obj.generations
+                    if isinstance(gens, list):
+                        return " ".join([getattr(g, "text", str(g)) for g in gens if g]).strip()
+                except Exception:
+                    pass
+
+            # For Mistral-like clients: choices -> .message or .text
+            if hasattr(obj, "choices") and obj.choices:
+                choice = obj.choices[0]
+                # try choice.message.content or choice.message or choice.text
+                if hasattr(choice, "message"):
+                    msg = choice.message
+                    if hasattr(msg, "content"):
+                        return getattr(msg, "content") or str(msg)
+                    if hasattr(msg, "text"):
+                        return getattr(msg, "text") or str(msg)
+                    return str(msg)
+                if hasattr(choice, "text"):
+                    return getattr(choice, "text") or str(choice)
+                return str(choice)
+
+            # Generic dict/list fallback
+            if isinstance(obj, dict):
+                # Try find likely text keys
+                for k in ("text", "output", "content", "message", "result"):
+                    if k in obj and obj[k]:
+                        if isinstance(obj[k], str):
+                            return obj[k]
+                        else:
+                            return str(obj[k])
+                # try simple JSON dump if nothing obvious
+                return json.dumps(obj)
+
+            if isinstance(obj, (list, tuple)):
+                return "\n".join([AIResponseHandler._try_extract_text(x) for x in obj if x])
+
+            # fallback to string representation
+            return str(obj) or ""
+        except Exception:
+            # return empty to indicate failure to find a textual result
+            logger.debug("Exception during extraction:\n%s", traceback.format_exc())
+            return ""
+
+    @staticmethod
+    def process_response(model_type: str, response: object, expected_min_length: int = 3) -> str:
         """
         Validate and process AI response
-        
-        Args:
-            model_type: Either 'gemini' or 'mistral'
-            response: Raw response from AI client
-            expected_min_length: Minimum acceptable response length
-            
-        Returns:
-            Processed response text
-            
-        Raises:
-            ValueError: If response fails validation
+
+        - Handles multiple SDK response shapes.
+        - Logs the raw response when empty/invalid so it's easy to copy for debugging.
         """
-        if model_type == "gemini":
-            if not hasattr(response, 'text'):
-                raise ValueError("Invalid Gemini response format")
-            response_text = response.text
-        else:  # Mistral
-            if not hasattr(response, 'choices') or not response.choices:
-                raise ValueError("Invalid Mistral response format")
-            response_text = response.choices[0].message.content
-        
-        if not response_text or len(response_text.strip()) < expected_min_length:
-            raise ValueError("Response too short or empty")
-        
-        return response_text.strip()
+        try:
+            response_text = AIResponseHandler._try_extract_text(response)
+            response_text = (response_text or "").strip()
+        except Exception as e:
+            logger.exception("Error while extracting text from AI response: %s", e)
+            raise ValueError("Invalid AI response format")
+
+        if not response_text:
+            # Log the whole response for debugging (so you can copy it from server logs)
+            logger.warning("Empty AI response -- raw object: %r", response)
+            # Also include formatted trace if available
+            try:
+                logger.debug("Full response repr:\n%s", repr(response))
+            except Exception:
+                pass
+            raise ValueError("Response empty")
+
+        # If the response is short but non-empty, accept it (only warn)
+        if len(response_text) < expected_min_length:
+            logger.info("AI response shorter than expected (%d chars): %s", len(response_text), response_text)
+
+        return response_text
 
 # Convenience function for direct client access
 def get_ai_client(model_type: str, api_key: str) -> Union[GeminiClient, MistralClient]:

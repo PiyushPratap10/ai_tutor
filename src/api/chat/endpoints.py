@@ -33,7 +33,8 @@ async def create_chat_session(model_type:str,user:User=Depends(get_current_user)
     )
     session.add(new_chat_session)
     await session.commit()
-    return new_chat_session.session_id
+    return {"session_id": str(new_chat_session.session_id)}
+
 
 @ws_router.post("/sessions/{session_id}/upload")
 async def upload_file(
@@ -258,7 +259,7 @@ async def websocket_chat(
                     }
 
                     # Call (gemini client is synchronous in many SDKs)
-                    response = client.models.generate_content(**ai_input)
+                    response = client.models.generate_content(**ai_input).text
 
                 else:  # mistral
                     # Mistral path: format_query returns dict with role/content style in your client
@@ -297,10 +298,11 @@ async def websocket_chat(
 
                     messages = _mistral_message_from_formatted(formatted, system_prompt)
                     ai_input = {"model": "mistral-small-latest", "messages": messages}
-                    response = client.chat.complete(**ai_input)
+                    response = client.chat.complete(**ai_input).choices[0].message.content
 
                 # Process AI response
-                ai_response = AIResponseHandler.process_response(message.model_type, response)
+                # ai_response = AIResponseHandler.process_response(message.model_type, response)
+                ai_response=response
 
                 # Save assistant message
                 await chat_manager.add_message(
@@ -310,9 +312,15 @@ async def websocket_chat(
 
                 # Broadcast to all connections in this session
                 await connection_manager.broadcast_to_session(
-                    session_id,
-                    {"type": "chat_message", "message": ai_response, "role": "assistant"}
-                )
+    session_id,
+    {
+        "type": "chat_message",
+        "message": {
+            "role": "assistant",
+            "content": ai_response
+        }
+    }
+)
 
             except Exception as e:
                 # Return a clear error object back to client
