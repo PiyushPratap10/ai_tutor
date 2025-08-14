@@ -102,6 +102,16 @@ async def upload_file(
             detail=f"File upload failed: {str(e)}"
         )
 
+@ws_router.get("/sessions")
+async def get_all_user_sessions(user:User=Depends(get_current_user),session:AsyncSession=Depends(get_session)):
+    statement = select(ChatSession).where(ChatSession.user_id==user.user_id)
+    result = await session.exec(statement)
+    sessions = result._allrows()
+    return {
+        "user_id":user.user_id,
+        "sessions":sessions
+    }
+
 @ws_router.websocket("/ws/{session_id}")
 async def websocket_chat(
     websocket: WebSocket,
