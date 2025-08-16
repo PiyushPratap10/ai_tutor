@@ -112,6 +112,19 @@ async def get_all_user_sessions(user:User=Depends(get_current_user),session:Asyn
         "sessions":sessions
     }
 
+@ws_router.get("/sessions/{session_id}")
+async def get_chats_for_session(session_id:str,user:User=Depends(get_current_user), session:AsyncSession = Depends(get_session)):
+    statement = select(ChatMessage).where(ChatMessage.session_id==session_id).order_by(ChatMessage.created_at)
+    result = await session.exec(statement)
+    messages = result._allrows()
+    if messages:
+        return {
+            "session_id":session_id,
+            "messages":messages
+        }
+    else:
+        return{}
+
 @ws_router.websocket("/ws/{session_id}")
 async def websocket_chat(
     websocket: WebSocket,
